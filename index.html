@@ -1,0 +1,198 @@
+﻿<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>齐桐辉 我爱你</title>
+<link href="https://fonts.googleapis.com/css2?family=Zhi+Mang+Xing&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%;}
+#text{
+  position:fixed;top:35%;width:100%;
+  text-align:center;font-size:50px;
+  font-family:'Zhi Mang Xing',"Microsoft YaHei",cursive;
+  color:#ffb6d5;letter-spacing:4px;
+  text-shadow:0 0 12px rgba(255,170,210,.8),
+              0 0 30px rgba(255,90,160,.5),
+              0 0 60px rgba(255,60,130,.25);
+  animation:pulse 2.6s ease-in-out infinite;
+  pointer-events:none;z-index:10;
+}
+@keyframes pulse{
+  0%{transform:scale(1);opacity:.9}
+  50%{transform:scale(1.08);opacity:1}
+  100%{transform:scale(1);opacity:.9}
+}
+.float-heart{
+  position:fixed;bottom:-10vh;
+  pointer-events:none;font-size:20px;
+  color:rgba(255,120,200,.8);
+  animation:floatUp linear forwards;
+}
+@keyframes floatUp{
+  to{transform:translateY(-120vh);opacity:0;}
+}
+</style>
+</head>
+<body>
+<div id="text">齐 桐 辉 我 爱 你</div>
+<canvas id="c"></canvas>
+
+<script>
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+let W=innerWidth,H=innerHeight;
+function resize(){
+  const dpr=window.devicePixelRatio||1;
+  W=innerWidth;H=innerHeight;
+  canvas.width=W*dpr;canvas.height=H*dpr;
+  canvas.style.width=W+'px';canvas.style.height=H+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+resize();addEventListener('resize',resize);
+
+function rand(a,b){return Math.random()*(b-a)+a;}
+function hsv(h,s,v){
+  let f=(n,k=(n+h*6)%6)=>v-v*s*Math.max(Math.min(k,4-k,1),0);
+  return {r:f(5)*255,g:f(3)*255,b:f(1)*255};
+}
+
+const MAX=1000;
+let rockets=[],particles=[];
+
+// 粒子
+class Particle{
+  constructor(x,y,vx,vy,c){
+    this.x=x;this.y=y;this.vx=vx;this.vy=vy;
+    this.c=c;this.life=rand(100,170);this.max=this.life;
+    this.size=rand(1.3,2.2);
+  }
+  update(){
+    this.vy+=0.012;
+    this.vx*=0.992;this.vy*=0.992;
+    this.x+=this.vx;this.y+=this.vy;
+    this.life--;
+  }
+  draw(){
+    const a=this.life/this.max;
+    ctx.shadowBlur=9;
+    ctx.shadowColor=`rgba(${this.c.r},${this.c.g},${this.c.b},${a})`;
+    ctx.fillStyle=`rgba(${this.c.r},${this.c.g},${this.c.b},${a*0.85})`;
+    ctx.beginPath();
+    ctx.arc(this.x,this.y,this.size,0,Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur=0;
+  }
+}
+
+// 火箭（更慢+更长拖尾）
+class Rocket{
+  constructor(x){
+    this.x=x;this.y=H;
+    this.vy=rand(-3.8,-4.8);  // 更慢
+    this.trail=[];
+    this.col=hsv(rand(0,1),0.55,1);
+    this.target=rand(H*0.08,H*0.22);
+  }
+  update(){
+    this.y+=this.vy;
+    this.vy+=0.012;
+
+    this.trail.push({x:this.x,y:this.y,life:55}); // 拖尾更长
+    if(this.trail.length>35) this.trail.shift();
+
+    return this.y<=this.target;
+  }
+  draw(){
+    for(let i=0;i<this.trail.length;i++){
+      const t=this.trail[i];
+      t.life--;
+      const a=t.life/55;
+      ctx.fillStyle=`rgba(${this.col.r},${this.col.g},${this.col.b},${a*0.45})`;
+      ctx.beginPath();
+      ctx.arc(t.x,t.y,1.5,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.fillStyle=`rgb(${this.col.r},${this.col.g},${this.col.b})`;
+    ctx.beginPath();
+    ctx.arc(this.x,this.y,2.1,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+
+// 爆炸（细腻心形）
+function explode(x,y){
+  const isHeart=Math.random()<0.38;
+  const color=hsv(rand(0,1),0.45,1);
+  const count=isHeart?120:95;
+
+  for(let i=0;i<count;i++){
+    let ang=rand(0,Math.PI*2);
+    let sp=rand(1.2,2.4);
+    let vx=Math.cos(ang)*sp;
+    let vy=Math.sin(ang)*sp;
+
+    if(isHeart){
+      const t=i/count*Math.PI*2;
+      const hx=16*Math.pow(Math.sin(t),3);
+      const hy=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t));
+      vx=hx*0.04;
+      vy=hy*0.04;
+    }
+
+    if(particles.length<MAX){
+      particles.push(new Particle(x,y,vx,vy,color));
+    }
+  }
+  if(navigator.vibrate) navigator.vibrate(30);
+}
+
+// 自动烟花
+setInterval(()=>{
+  rockets.push(new Rocket(rand(W*0.2,W*0.8)));
+},2600);
+
+// 点击烟花
+canvas.addEventListener('click',e=>{
+  rockets.push(new Rocket(e.clientX));
+});
+
+// 漂浮爱心（细腻版）
+function heartFloat(){
+  const h=document.createElement('div');
+  h.className='float-heart';
+  h.innerHTML='💗';
+  h.style.left=rand(0,W)+'px';
+  h.style.fontSize=rand(16,26)+'px';
+  const d=rand(12,20);
+  h.style.animationDuration=d+'s';
+  document.body.appendChild(h);
+  setTimeout(()=>h.remove(),d*1000);
+}
+setInterval(heartFloat,650);
+
+// 主循环
+function loop(){
+  ctx.fillStyle='rgba(0,0,0,0.32)';
+  ctx.fillRect(0,0,W,H);
+
+  rockets.forEach((r,i)=>{
+    if(r.update()){
+      explode(r.x,r.y);
+      rockets.splice(i,1);
+    }else r.draw();
+  });
+
+  particles.forEach((p,i)=>{
+    p.update();
+    p.draw();
+    if(p.life<=0) particles.splice(i,1);
+  });
+
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
